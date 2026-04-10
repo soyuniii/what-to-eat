@@ -1,0 +1,111 @@
+# Seed specification — 오늘 밥 뭐 해먹지? (별도 Streamlit + LangGraph 하이브리드)
+# 생성: 인터뷰(Path B) 합의 반영 | 형식: Ouroboros Seed 구성 요소
+
+goal: >
+  LangGraph의 상태 그래프(분기)와 ReAct(create_react_agent) 도구 호출을 결합하고,
+  Streamlit 단계형 UI로 사용자 입력을 받아
+  주재료 → 요리 카테고리 → 메뉴 추천 → 확정 → 레시피 생성까지 이어지는
+  별도 앱을 구현한다. 기존 `streamlit_meal_planner.py`와는 분리된 진입점을 둔다.
+
+constraints:
+  - OpenAI 채팅 모델은 gpt-5-mini만 사용한다(다운그레이드 금지).
+  - gpt-5 계열 API에는 temperature, top_p 등 미지원 샘플링 파라미터를 넣지 않는다.
+  - LangGraph로 단계 전이·분기를 표현하고, 하이브리드로 일부 구간만 ReAct 에이전트를 쓴다.
+  - 웹 검색·외부 연동 도구는 1차 MVP에서 스텁(인터페이스만)으로 두고, 실 API는 후속 연결한다.
+  - 메뉴 재추천은 사용자당 해당 단계에서 최대 1회만 허용한다.
+  - 1차 범위는 해피 패스(정상 입력·정상 API 응답) 완주에 집중한다.
+
+acceptance_criteria:
+  - 새 Streamlit 앱 파일로 `streamlit run <파일>` 한 번에 기동 가능하다.
+  - 사용자가 주재료를 입력(또는 선택)한 뒤 카테고리(한식/일식/양식 등)를 고를 수 있다.
+  - 시스템이 메뉴 후보를 제시하고, 사용자가 확정하면 레시피 생성 단계로 진행된다.
+  - 레시피 단계에서 ReAct 기반 에이전트가 정의된 도구를 호출할 수 있다(해피 패스).
+  - 메뉴가 마음에 들지 않을 때 재추천을 요청하면 1회만 반영되고, 그 이후에는 동일 단계에서 무한 재시도가 되지 않는다.
+  - 웹/검색용 도구 슬롯이 코드에 존재하며, 스텁일 때는 명확한 플레이스홀더 동작 또는 메시지로 표시된다.
+
+ontology_schema:
+  name: MealPlanningSession
+  description: 오늘 뭐 해먹지 플로우의 세션 상태 및 사용자 선택
+  fields:
+    - name: session_id
+      type: string
+      description: Streamlit/LangGraph 세션 식별(재실행 시 초기화 가능)
+    - name: main_ingredient
+      type: string
+      description: 사용자가 고른 주재료
+    - name: cuisine_category
+      type: string
+      description: 한식/일식/양식/중식/분식/간편식 등 카테고리
+    - name: suggested_dishes
+      type: array
+      description: 추천된 메뉴 후보 목록(문자열 또는 구조화 항목)
+    - name: chosen_dish
+      type: string
+      description: 사용자가 확정한 메뉴명
+    - name: retry_suggest_count
+      type: number
+      description: 메뉴 추천 단계에서 재추천 사용 횟수(최대 1)
+    - name: workflow_phase
+      type: string
+      description: 현재 그래프 단계(예 ingredient, category, suggest, confirm, recipe)
+    - name: recipe_markdown
+      type: string
+      description: 생성된 레시피(마크다운 등)
+    - name: messages_or_agent_state
+      type: object
+      description: ReAct 구간의 대화/에이전트 상태(구현체에 맞게 최소 필드)
+
+evaluation_principles:
+  - name: flow_clarity
+    description: 단계가 사용자에게 명확히 보이고 다음 행동이 분명한가
+    weight: 0.3
+  - name: graph_correctness
+    description: LangGraph 분기·종료가 명세와 일치하는가
+    weight: 0.25
+  - name: tool_use_hygiene
+    description: ReAct 구간에서 도구 시그니처·호출이 일관되고 gpt-5-mini 제약을 지키는가
+    weight: 0.25
+  - name: mvp_scope_discipline
+    description: 해피 패스·1회 재추천·검색 스텁 등 합의된 범위를 벗어나지 않는가
+    weight: 0.2
+
+exit_conditions:
+  - name: recipe_delivered
+    description: 확정 메뉴에 대한 레시피가 사용자에게 표시됨
+    criteria: recipe_markdown 비어 있지 않음(또는 동등한 최종 출력 완료)
+  - name: user_abandons
+    description: 사용자가 앱을 닫거나 세션을 리셋함
+    criteria: 프로세스 외부 종료(명세상 비기능)
+
+brownfield_context:
+  project_type: brownfield
+  context_references:
+    - path: streamlit_meal_planner.py
+      role: reference
+      summary: StateGraph 분기 + 레시피 구간 create_react_agent 패턴 참고용(본 앱은 별도 파일)
+    - path: streamlit_langgraph_assistant.py
+      role: reference
+      summary: Streamlit + create_react_agent 연동 예시
+  existing_patterns:
+    - LangGraph StateGraph로 단계 전이
+    - langchain_openai ChatOpenAI(model="gpt-5-mini")
+    - create_react_agent 및 @tool 정의
+  existing_dependencies:
+    - streamlit
+    - langgraph
+    - langchain-openai
+    - langchain-core
+    - python-dotenv
+
+non_goals_mvp:
+  - API 실패·빈 입력 등 엣지 케이스 전면 처리
+  - 재추천 2회 이상
+  - 실제 웹 검색 API 연동(스텁 이후 단계)
+
+metadata:
+  version: "1.0"
+  created_at: "2026-04-10"
+  ambiguity_score: 0.12
+  interview_mode: path_b_conversation
+  notes: >
+    인터뷰 MCP 세션 ID 없음. 채팅 합의(별도 앱, 하이브리드, 검색 스텁, 재추천 1회, 해피 패스) 기반.

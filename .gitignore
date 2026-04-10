@@ -1,0 +1,37 @@
+# API 키·로컬 비밀 (절대 커밋하지 않음)
+.env
+.env.local
+.env.*.local
+*.pem
+
+# 예시는 커밋함: .env.example
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Streamlit
+.streamlit/secrets.toml
+
+# 기타
+*.log
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/

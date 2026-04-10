@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PRD — 오늘 밥 뭐 해먹지? (Streamlit × LangGraph)</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --text: #1a1d21;
+      --muted: #5c6570;
+      --border: #e2e6eb;
+      --accent: #0d6e6e;
+      --accent-soft: #e6f4f4;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      font-size: 15px;
+      line-height: 1.65;
+      color: var(--text);
+      background: var(--bg);
+    }
+    .wrap { max-width: 880px; margin: 0 auto; padding: 2.5rem 1.5rem 4rem; }
+    header.doc-header {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 2rem 2rem 1.75rem;
+      margin-bottom: 2rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,.06);
+    }
+    h1 {
+      margin: 0 0 0.5rem;
+      font-size: 1.65rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .subtitle { color: var(--muted); font-size: 0.95rem; margin: 0 0 1.25rem; }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 0.75rem 1.5rem;
+      font-size: 0.88rem;
+      border-top: 1px solid var(--border);
+      padding-top: 1.25rem;
+    }
+    .meta-grid dt { color: var(--muted); font-weight: 600; margin: 0; }
+    .meta-grid dd { margin: 0.15rem 0 0; }
+    section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem 1.75rem;
+      margin-bottom: 1.25rem;
+      box-shadow: 0 1px 2px rgba(0,0,0,.04);
+    }
+    h2 {
+      margin: 0 0 1rem;
+      font-size: 1.15rem;
+      color: var(--accent);
+      border-bottom: 2px solid var(--accent-soft);
+      padding-bottom: 0.5rem;
+    }
+    h3 { margin: 1.25rem 0 0.5rem; font-size: 1rem; color: var(--text); }
+    p { margin: 0 0 0.85rem; }
+    ul, ol { margin: 0 0 0.85rem; padding-left: 1.35rem; }
+    li { margin-bottom: 0.35rem; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+      margin: 0.75rem 0 1rem;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 0.55rem 0.65rem;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: var(--accent-soft); font-weight: 600; color: #0a5555; }
+    .tag {
+      display: inline-block;
+      background: var(--accent-soft);
+      color: #0a5555;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.2rem 0.5rem;
+      border-radius: 6px;
+      margin-right: 0.35rem;
+    }
+    .trace { font-size: 0.82rem; color: var(--muted); margin-top: 1.5rem; padding-top: 1rem; border-top: 1px dashed var(--border); }
+    @media print {
+      body { background: #fff; }
+      .wrap { max-width: 100%; padding: 0; }
+      section, header.doc-header { break-inside: avoid; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="doc-header">
+      <h1>제품 요구사항 문서 (PRD)</h1>
+      <p class="subtitle">오늘 밥 뭐 해먹지? — 별도 Streamlit 앱 · LangGraph 상태 그래프 + ReAct 하이브리드</p>
+      <dl class="meta-grid">
+        <div>
+          <dt>문서 버전</dt>
+          <dd>1.0</dd>
+        </div>
+        <div>
+          <dt>작성일</dt>
+          <dd>2026-04-10</dd>
+        </div>
+        <div>
+          <dt>근거 명세</dt>
+          <dd>seed.yaml (Seed v1.0)</dd>
+        </div>
+        <div>
+          <dt>모호성 점수</dt>
+          <dd>0.12</dd>
+        </div>
+        <div>
+          <dt>프로젝트 성격</dt>
+          <dd>Brownfield (신규 진입 파일, 기존 코드 참고)</dd>
+        </div>
+      </dl>
+    </header>
+
+    <section id="summary">
+      <h2>1. 개요 및 배경</h2>
+      <p>
+        본 제품은 사용자가 <strong>주재료</strong>와 <strong>요리 카테고리</strong>를 바탕으로 메뉴를 고르고,
+        확정한 뒤 <strong>레시피</strong>를 받는 단계형 경험을 제공한다. 백엔드 워크플로는
+        <strong>LangGraph</strong>로 단계 전이·분기를 표현하고, 일부 구간(예: 레시피)에서는
+        <strong>ReAct(<code>create_react_agent</code>)</strong>와 도구 호출을 사용하는 <strong>하이브리드</strong> 구조를 채택한다.
+        UI는 <strong>Streamlit</strong>로 구현하며, 기존 <code>streamlit_meal_planner.py</code>와는 <strong>별도의 진입 파일</strong>로 분리한다.
+      </p>
+      <p>
+        <span class="tag">MVP</span>
+        1차 범위는 <strong>해피 패스</strong>(정상 입력·정상 API 응답) 완주에 집중한다.
+      </p>
+    </section>
+
+    <section id="goal">
+      <h2>2. 목표 (Goal)</h2>
+      <p>
+        LangGraph의 상태 그래프(분기)와 ReAct 기반 도구 호출을 결합하고,
+        Streamlit 단계형 UI로 사용자 입력을 받아
+        <strong>주재료 → 요리 카테고리 → 메뉴 추천 → 확정 → 레시피 생성</strong>까지 이어지는 별도 앱을 구현한다.
+        기존 <code>streamlit_meal_planner.py</code>와는 분리된 진입점을 둔다.
+      </p>
+    </section>
+
+    <section id="personas-flow">
+      <h2>3. 사용자 시나리오 및 흐름</h2>
+      <h3>3.1 핵심 시나리오</h3>
+      <ol>
+        <li>사용자가 오늘의 식사 아이디어를 구하고 앱에 진입한다.</li>
+        <li><strong>주재료</strong>를 입력하거나 선택한다.</li>
+        <li><strong>카테고리</strong>(한식·일식·양식 등)를 선택한다.</li>
+        <li>시스템이 <strong>메뉴 후보</strong>를 제시한다.</li>
+        <li>마음에 들지 않으면 <strong>재추천</strong>을 요청할 수 있으나, 동일 단계에서 <strong>최대 1회</strong>만 허용된다.</li>
+        <li>사용자가 메뉴를 <strong>확정</strong>하면 레시피 생성 단계로 진행된다.</li>
+        <li>레시피 단계에서 ReAct 에이전트가 정의된 도구를 호출하여 결과를 만든다(해피 패스).</li>
+      </ol>
+      <h3>3.2 워크플로 단계 (온톨로지 기준)</h3>
+      <p>상태 필드 <code>workflow_phase</code>에 대응하는 예시 단계: <code>ingredient</code> → <code>category</code> → <code>suggest</code> → <code>confirm</code> → <code>recipe</code>.</p>
+    </section>
+
+    <section id="functional">
+      <h2>4. 기능 요구사항</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>요구사항</th>
+            <th>비고</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>F-01</td>
+            <td>새 Streamlit 앱 파일로 <code>streamlit run &lt;파일&gt;</code> 한 번에 기동 가능할 것</td>
+            <td>별도 진입점</td>
+          </tr>
+          <tr>
+            <td>F-02</td>
+            <td>주재료 입력(또는 선택) 후 카테고리(한식/일식/양식 등) 선택 가능</td>
+            <td>단계형 UI</td>
+          </tr>
+          <tr>
+            <td>F-03</td>
+            <td>메뉴 후보 제시 후 사용자 확정 시 레시피 생성 단계로 전이</td>
+            <td>LangGraph 분기</td>
+          </tr>
+          <tr>
+            <td>F-04</td>
+            <td>레시피 단계에서 ReAct 에이전트가 정의된 도구 호출(해피 패스)</td>
+            <td><code>create_react_agent</code></td>
+          </tr>
+          <tr>
+            <td>F-05</td>
+            <td>재추천 요청 시 1회만 반영, 이후 동일 단계 무한 재시도 불가</td>
+            <td><code>retry_suggest_count</code> ≤ 1</td>
+          </tr>
+          <tr>
+            <td>F-06</td>
+            <td>웹/검색용 도구 슬롯 존재, 스텁 시 플레이스홀더 동작 또는 안내 메시지</td>
+            <td>후속 API 연결 전제</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="non-goals">
+      <h2>5. 범위 외 (Non-Goals, MVP)</h2>
+      <ul>
+        <li>API 실패·빈 입력 등 엣지 케이스의 전면 처리</li>
+        <li>재추천 2회 이상</li>
+        <li>실제 웹 검색 API 연동(스텁 이후 단계에서 수행)</li>
+      </ul>
+    </section>
+
+    <section id="constraints">
+      <h2>6. 제약 조건 (Constraints)</h2>
+      <ul>
+        <li>OpenAI 채팅 모델은 <strong>gpt-5-mini</strong>만 사용(다운그레이드 금지).</li>
+        <li>gpt-5 계열 API에 <strong>temperature, top_p</strong> 등 미지원 샘플링 파라미터를 넣지 않는다.</li>
+        <li>단계 전이·분기는 <strong>LangGraph</strong>로 표현한다.</li>
+        <li>하이브리드: 일부 구간만 ReAct 에이전트를 사용한다.</li>
+        <li>웹 검색·외부 연동 도구는 1차 MVP에서 <strong>스텁(인터페이스만)</strong>, 실 API는 후속 연결.</li>
+        <li>메뉴 재추천은 해당 단계에서 <strong>최대 1회</strong>.</li>
+        <li>1차는 <strong>해피 패스</strong> 완주에 집중.</li>
+      </ul>
+    </section>
+
+    <section id="domain">
+      <h2>7. 도메인 모델 (Ontology)</h2>
+      <p><strong>엔티티:</strong> MealPlanningSession — 오늘 뭐 해먹지 플로우의 세션 상태 및 사용자 선택.</p>
+      <table>
+        <thead>
+          <tr>
+            <th>필드</th>
+            <th>타입</th>
+            <th>설명</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>session_id</td><td>string</td><td>Streamlit/LangGraph 세션 식별(재실행 시 초기화 가능)</td></tr>
+          <tr><td>main_ingredient</td><td>string</td><td>사용자가 고른 주재료</td></tr>
+          <tr><td>cuisine_category</td><td>string</td><td>한식/일식/양식/중식/분식/간편식 등</td></tr>
+          <tr><td>suggested_dishes</td><td>array</td><td>추천 메뉴 후보 목록</td></tr>
+          <tr><td>chosen_dish</td><td>string</td><td>확정 메뉴명</td></tr>
+          <tr><td>retry_suggest_count</td><td>number</td><td>재추천 사용 횟수(최대 1)</td></tr>
+          <tr><td>workflow_phase</td><td>string</td><td>현재 그래프 단계</td></tr>
+          <tr><td>recipe_markdown</td><td>string</td><td>생성된 레시피(마크다운 등)</td></tr>
+          <tr><td>messages_or_agent_state</td><td>object</td><td>ReAct 구간 대화/에이전트 상태(최소 필드)</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="tech">
+      <h2>8. 기술 맥락 및 참고 자산</h2>
+      <h3>8.1 참고 파일</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>경로</th>
+            <th>역할</th>
+            <th>요약</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>streamlit_meal_planner.py</code></td>
+            <td>reference</td>
+            <td>StateGraph 분기 + 레시피 구간 create_react_agent 패턴 참고(본 앱은 별도 파일)</td>
+          </tr>
+          <tr>
+            <td><code>streamlit_langgraph_assistant.py</code></td>
+            <td>reference</td>
+            <td>Streamlit + create_react_agent 연동 예시</td>
+          </tr>
+        </tbody>
+      </table>
+      <h3>8.2 재사용 패턴</h3>
+      <ul>
+        <li>LangGraph StateGraph로 단계 전이</li>
+        <li><code>langchain_openai.ChatOpenAI(model="gpt-5-mini")</code></li>
+        <li><code>create_react_agent</code> 및 <code>@tool</code> 정의</li>
+      </ul>
+      <h3>8.3 주요 의존성</h3>
+      <p>streamlit, langgraph, langchain-openai, langchain-core, python-dotenv</p>
+    </section>
+
+    <section id="acceptance">
+      <h2>9. 인수 조건 (Acceptance Criteria)</h2>
+      <p>다음 항목을 모두 만족하면 MVP 인수 가능으로 본다.</p>
+      <ul>
+        <li>새 Streamlit 앱 파일로 <code>streamlit run &lt;파일&gt;</code> 한 번에 기동 가능하다.</li>
+        <li>사용자가 주재료를 입력(또는 선택)한 뒤 카테고리를 고를 수 있다.</li>
+        <li>시스템이 메뉴 후보를 제시하고, 사용자가 확정하면 레시피 생성 단계로 진행된다.</li>
+        <li>레시피 단계에서 ReAct 기반 에이전트가 정의된 도구를 호출할 수 있다(해피 패스).</li>
+        <li>재추천은 1회만 반영되며 무한 재시도가 되지 않는다.</li>
+        <li>웹/검색 도구 슬롯이 존재하고, 스텁일 때 플레이스홀더 또는 안내가 명확하다.</li>
+      </ul>
+    </section>
+
+    <section id="metrics">
+      <h2>10. 품질·평가 원칙</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>원칙</th>
+            <th>설명</th>
+            <th>가중치</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>flow_clarity</td><td>단계가 사용자에게 명확히 보이고 다음 행동이 분명한가</td><td>0.30</td></tr>
+          <tr><td>graph_correctness</td><td>LangGraph 분기·종료가 명세와 일치하는가</td><td>0.25</td></tr>
+          <tr><td>tool_use_hygiene</td><td>ReAct 구간에서 도구 시그니처·호출이 일관되고 gpt-5-mini 제약을 지키는가</td><td>0.25</td></tr>
+          <tr><td>mvp_scope_discipline</td><td>해피 패스·1회 재추천·검색 스텁 등 합의 범위를 벗어나지 않는가</td><td>0.20</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="exit">
+      <h2>11. 종료 조건</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>이름</th>
+            <th>설명</th>
+            <th>기준</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>recipe_delivered</td>
+            <td>확정 메뉴에 대한 레시피가 사용자에게 표시됨</td>
+            <td><code>recipe_markdown</code> 비어 있지 않음(또는 동등한 최종 출력 완료)</td>
+          </tr>
+          <tr>
+            <td>user_abandons</td>
+            <td>사용자가 앱을 닫거나 세션을 리셋함</td>
+            <td>프로세스 외부 종료(명세상 비기능)</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="metadata">
+      <h2>12. 메타데이터 및 추적성</h2>
+      <ul>
+        <li><strong>Seed 버전:</strong> 1.0</li>
+        <li><strong>인터뷰 모드:</strong> path_b_conversation</li>
+        <li><strong>비고:</strong> 인터뷰 MCP 세션 ID 없음. 채팅 합의(별도 앱, 하이브리드, 검색 스텁, 재추천 1회, 해피 패스) 기반.</li>
+      </ul>
+      <p class="trace">
+        본 PRD는 저장소 루트의 <code>seed.yaml</code>과 1:1 대응하도록 작성되었습니다. 변경 시 Seed와 문서 버전을 함께 갱신하는 것을 권장합니다.
+      </p>
+    </section>
+  </div>
+</body>
+</html>
